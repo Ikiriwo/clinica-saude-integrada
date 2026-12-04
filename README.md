@@ -69,10 +69,11 @@ cd clinica-saude-integrada
 python -m venv .venv
 .venv\Scripts\activate            # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-
-copy .env.example clinica_agent\.env   # Linux/macOS: cp .env.example clinica_agent/.env
-# edite clinica_agent\.env e coloque sua GOOGLE_API_KEY
 ```
+
+O arquivo `clinica_agent/.env` já vem no repositório com uma chave de API configurada.
+Para usar outra chave, troque o valor de `GOOGLE_API_KEY` nele. O `.env.example` é
+um modelo do mesmo arquivo, sem a chave.
 
 O modelo padrão é `gemini-3.5-flash`. Para trocar, defina `CLINICA_MODEL` no `.env`.
 
