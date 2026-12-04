@@ -17,6 +17,8 @@ from __future__ import annotations
 import os
 
 from google.adk.agents import LlmAgent
+from google.adk.models import Gemini
+from google.genai import types
 
 from .guardrails import guardrail_emergencia
 from .tools import (
@@ -29,7 +31,26 @@ from .tools import (
     registrar_protocolo_na_sessao,
 )
 
-MODELO = os.getenv("CLINICA_MODEL", "gemini-3.5-flash")
+NOME_MODELO = os.getenv("CLINICA_MODEL", "gemini-3.5-flash")
+
+# Erros 5xx (ex.: "503 model is experiencing high demand") costumam ser
+# passageiros: tenta de novo com espera crescente. O 429 (cota esgotada)
+# fica de fora de propósito, porque repetir só consumiria mais cota.
+MODELO = Gemini(
+    model=NOME_MODELO,
+    retry_options=types.HttpRetryOptions(
+        attempts=5,
+        initial_delay=2,
+        max_delay=30,
+        http_status_codes=[500, 502, 503, 504],
+    ),
+)
+
+# Sem limite de tempo, uma requisição que trava no servidor prende a conversa
+# indefinidamente. Com 60 s ela é abortada e entra no retry acima.
+CONFIG_GERACAO = types.GenerateContentConfig(
+    http_options=types.HttpOptions(timeout=60_000),
+)
 
 # Bloco de contexto compartilhado. O ADK substitui {chave?} pelo valor do
 # session.state, ou por vazio quando a chave ainda não existe.
@@ -126,6 +147,7 @@ REGRAS
 gestao_agenda = LlmAgent(
     name="gestao_agenda",
     model=MODELO,
+    generate_content_config=CONFIG_GERACAO,
     description=(
         "Consulta horários livres, verifica convênios aceitos e agenda, remarca "
         "ou cancela consultas. Use quando o paciente quiser marcar, remarcar, "
@@ -146,6 +168,7 @@ gestao_agenda = LlmAgent(
 triagem_recepcao = LlmAgent(
     name="triagem_recepcao",
     model=MODELO,
+    generate_content_config=CONFIG_GERACAO,
     description="Recepção e pré-triagem: acolhe o paciente, coleta dados e direciona o atendimento.",
     instruction=INSTRUCAO_TRIAGEM,
     tools=[registrar_dados_paciente],

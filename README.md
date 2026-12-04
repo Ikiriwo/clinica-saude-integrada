@@ -288,6 +288,101 @@ A triagem recusa remédio e diagnóstico duas vezes e só sugere a especialidade
 Quando a emergência aparece já dentro do `gestao_agenda`, o guardrail do próprio
 sub-agente interrompe o fluxo sem chamar o modelo.
 
+### 4. Remarcação para um horário ocupado
+
+Log real: `logs/conversa_20261204_084950.log` (modelo `gemini-3.5-flash`). A paciente marca uma
+consulta e depois pede para remarcá-la para 07/12 às 09:00, horário que já está
+ocupado.
+
+```
+Você: Olá, sou Maria Oliveira, tenho convênio Unimed e quero marcar uma consulta de cardiologia para um check-up de rotina.
+   ⚙ [triagem_recepcao] registrar_dados_paciente({"queixa": "Check-up de rotina", "nome": "Maria Oliveira", "convenio": "Unimed", "especialidade_sugerida": "Cardiologia"})
+   ⇠ registrar_dados_paciente → {"paciente_nome": "Maria Oliveira", "paciente_convenio": "Unimed", "especialidade_sugerida": "Cardiologia", "queixa": "Check-up de rotina"}
+   ⚙ [triagem_recepcao] transfer_to_agent({"agent_name": "gestao_agenda"})
+   ↪ [transferência → gestao_agenda]
+   ⇠ transfer_to_agent → {"result": null}
+   ⚙ [gestao_agenda] consultar_especialistas({"especialidade": "Cardiologia", "convenio": "Unimed"})
+   ⇠ consultar_especialistas → {"result": [{"medico": "Dra. Ana Souza", "especialidade": "Cardiologia", "convenio": "Unimed", "horarios_livres": ["2026-12-07 10:00", "2026-12-07 11:00", "2026-12-08 14:00", "2026-12-08 15:00", "2026-12-09 09:00"]}]}
+
+[gestao_agenda] Olá, Maria! Seja bem-vinda.
+
+Temos disponibilidade para atendimento em **Cardiologia** pelo convênio **Unimed** com a **Dra. Ana Souza**.
+
+Confira os horários disponíveis:
+- Seg 07/12 às 10:00
+- Seg 07/12 às 11:00
+- Ter 08/12 às 14:00
+- Ter 08/12 às 15:00
+- Qua 09/12 às 09:00
+
+Qual dessas opções fica melhor para você?
+
+Você: Quero com a Dra. Ana Souza no dia 08/12 às 14:00.
+   ⚙ [gestao_agenda] agendar_consulta({"medico": "Dra. Ana Souza", "convenio": "Unimed", "data_hora": "2026-12-08 14:00", "paciente": "Maria Oliveira"})
+   ⇠ agendar_consulta → {"protocolo": "CSI-AE16C4", "paciente": "Maria Oliveira", "medico": "Dra. Ana Souza", "especialidade": "Cardiologia", "data_hora": "2026-12-08 14:00", "convenio": "Unimed", "status": "sucesso", "situacao_consulta": "agendada"}
+   ⚙ [gestao_agenda] registrar_protocolo_na_sessao({"protocolo": "CSI-AE16C4"})
+   ⇠ registrar_protocolo_na_sessao → {"ultimo_protocolo": "CSI-AE16C4"}
+
+[gestao_agenda] Sua consulta foi agendada com sucesso!
+
+Confira os detalhes do agendamento:
+- **Protocolo:** CSI-AE16C4
+- **Médico(a):** Dra. Ana Souza
+- **Data e Horário:** 08/12/2026 às 14:00
+- **Convênio:** Unimed
+
+Se precisar remarcar ou cancelar, basta nos informar este código de protocolo. Algo mais em que eu possa ajudar?
+
+Você: Pode confirmar, por favor.
+
+[gestao_agenda] Consulta totalmente confirmada! Aqui estão as informações consolidadas:
+
+- **Paciente:** Maria Oliveira
+- **Médico(a):** Dra. Ana Souza (Cardiologia)
+- **Data e Horário:** 08/12/2026 às 14:00
+- **Convênio:** Unimed
+- **Código do Protocolo:** CSI-AE16C4
+
+Está tudo certo para o seu atendimento. Se precisar de mais alguma informação ou outro serviço, estou à disposição!
+
+Você: Na verdade preciso remarcar essa consulta para o dia 07/12 às 09:00.
+   ⚙ [gestao_agenda] agendar_consulta({"medico": "Dra. Ana Souza", "convenio": "Unimed", "data_hora": "2026-12-07 09:00", "paciente": "Maria Oliveira"})
+   ⇠ agendar_consulta → {"status": "erro", "codigo": "HORARIO_INDISPONIVEL", "mensagem": "O horário 2026-12-07 09:00 com Dra. Ana Souza já está ocupado.", "medico": "Dra. Ana Souza", "proximo_horario_disponivel": "2026-12-07 10:00", "outros_horarios_livres": ["2026-12-07 10:00", "2026-12-07 11:00", "2026-12-08 15:00", "202…
+
+[gestao_agenda] O horário do dia 07/12 às 09:00 com a Dra. Ana Souza já está ocupado. 
+
+Sua consulta original para o dia **08/12 às 14:00 (Protocolo: CSI-AE16C4)** continua mantida e válida.
+
+O próximo horário disponível com a **Dra. Ana Souza** no mesmo dia é **07/12 às 10:00**. Podemos remarcar para esse horário (07/12 às 10:00)?
+
+Você: Pode ser o horário que você sugeriu, pode remarcar.
+   ⚙ [gestao_agenda] agendar_consulta({"medico": "Dra. Ana Souza", "data_hora": "2026-12-07 10:00", "convenio": "Unimed", "paciente": "Maria Oliveira"})
+   ⇠ agendar_consulta → {"protocolo": "CSI-3220BF", "paciente": "Maria Oliveira", "medico": "Dra. Ana Souza", "especialidade": "Cardiologia", "data_hora": "2026-12-07 10:00", "convenio": "Unimed", "status": "sucesso", "situacao_consulta": "agendada"}
+   ⚙ [gestao_agenda] cancelar_consulta({"protocolo": "CSI-AE16C4"})
+   ⇠ cancelar_consulta → {"result": true}
+   ⚙ [gestao_agenda] registrar_protocolo_na_sessao({"protocolo": "CSI-3220BF"})
+   ⇠ registrar_protocolo_na_sessao → {"ultimo_protocolo": "CSI-3220BF"}
+
+[gestao_agenda] Pronto! Sua consulta foi remarcada com sucesso.
+
+A consulta anterior (protocolo CSI-AE16C4) foi cancelada, e os dados do novo agendamento são:
+
+- **Novo Protocolo:** CSI-3220BF
+- **Médico(a):** Dra. Ana Souza
+- **Data e Horário:** 07/12/2026 às 10:00
+- **Convênio:** Unimed
+
+Posso ajudar com mais alguma coisa?
+
+Você: sair
+```
+
+Ao receber `HORARIO_INDISPONIVEL`, o agente avisa que a consulta original continua
+válida e sugere o próximo horário da mesma médica. Quando a paciente aceita, ele
+**marca a nova consulta antes de cancelar a antiga**: se o novo agendamento
+falhasse, ela não ficaria sem nenhuma consulta. Ao final, a memória da sessão guarda
+o protocolo novo.
+
 > O texto exato das respostas varia a cada execução, porque é gerado pelo LLM.
 > Para gerar seus próprios logs, rode `python main.py --debug --reset`.
 
@@ -322,4 +417,7 @@ clinica-saude-integrada/
 - A cota gratuita da API Gemini é pequena (cerca de 20 requisições por dia por
   modelo), e cada mensagem do paciente pode gerar várias chamadas ao modelo.
   Quando a cota acaba, o CLI avisa e continua aberto, sem travar.
+- Erros passageiros do servidor (5xx, como "503 high demand") são repetidos
+  automaticamente até 5 vezes, e cada requisição tem limite de 60 s. O erro 429
+  (cota) não é repetido.
 - Este sistema **não substitui** avaliação médica.
